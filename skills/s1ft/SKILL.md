@@ -27,7 +27,7 @@ If `~/.local/bin` is not on the `PATH`, call `~/.local/bin/s1ft` by its full pat
 Run `s1ft --version`. It prints `s1ft <version>`, for example `s1ft 1.3.0`. The command line ships with the app, so this is the app version.
 
 - A version from 1.3.0 upward writes the files in this document.
-- Each data file also carries a `schemaVersion`. This skill knows `meeting.json` 1, `transcript.json` 1 and `telemetry.json` 2.
+- Each data file also carries a `schemaVersion`. This skill knows `meeting.json` 1, `transcript.json` 1, `telemetry.json` 2 and `transcript.live.jsonl` 1.
 - If the version is lower, or a file has another `schemaVersion`, treat it as incompatible. Stop and tell the user to update S1ft. Do not guess at the format.
 
 ## 3. The commands
@@ -77,7 +77,7 @@ Do not guess a folder and do not search the whole disk.
 
 ## 4. The meeting folder and its data files
 
-A meeting folder holds `meeting.json`, usually `transcript.json`, and for newer meetings `telemetry.json`. A folder without `meeting.json` is not a meeting. Every file has a `schemaVersion`.
+A meeting folder holds `meeting.json`, usually `transcript.json`, and for newer meetings `telemetry.json`. When the user turned on the live transcript, it also holds `transcript.live.jsonl`. A folder without `meeting.json` is not a meeting yet. Every file has a `schemaVersion`.
 
 ### `meeting.json` (schemaVersion 1)
 
@@ -116,6 +116,19 @@ Raw frames of the user's microphone only. It has no data about other speakers an
   - `peakDbfs`: one peak per frame in dBFS
 
 An older meeting can hold a `telemetry.json` with `schemaVersion` 1 (summary numbers per utterance). It is incompatible with this skill: say so, and use the transcript only.
+
+### `transcript.live.jsonl` (schemaVersion 1)
+
+The live transcript. The app writes it while the meeting runs, and only when the user turned it on in Settings › Live. It is JSON Lines: one JSON object on each line. The command line does not read it. Read it with the Read tool, or follow it with `tail -f`.
+
+- Line 1 is the header: `{"schemaVersion":1,"kind":"live"}`.
+- Each next line holds one complete sentence:
+  - `seq`: 1, 2, 3 and so on, in write order. A gap or a repeat means that a line is missing or doubled.
+  - `speaker`: `Me` for the user's microphone, `Peers` for everyone else (the system audio). The live file does not tell other people apart.
+  - `start`, `end`: seconds from the start of the recording. The times of one speaker rise. Lines of `Me` and `Peers` can come out of time order.
+  - `text`
+- A line never changes after the app writes it. Use only lines that end with a newline: the last line can still be in progress.
+- `transcript.json` is the final transcript. When it exists, use it and not the live file. The meeting is complete when `meeting.json` exists.
 
 ## 5. If the command line cannot run
 
