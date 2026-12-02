@@ -65,6 +65,24 @@ def test_describes_meeting_folder_and_data_files(skill_text: str) -> None:
     assert not missing, missing
 
 
+# pazaletskiy/s1ft-workspace#349: the opt-in live transcript file
+def test_describes_live_transcript_file(skill_text: str) -> None:
+    missing = has_all(
+        skill_text,
+        [
+            "transcript.live.jsonl",
+            '{"schemaVersion":1,"kind":"live"}',
+            "`seq`",
+            "`Me`",
+            "`Peers`",
+            "complete sentence",
+            "end with a newline",
+            "never changes",
+        ],
+    )
+    assert not missing, missing
+
+
 def test_describes_meeting_json_schema(skill_text: str) -> None:
     fields = [
         "id",
