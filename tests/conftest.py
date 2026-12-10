@@ -18,14 +18,14 @@ REAL_SUPPORT_DIR = Path.home() / "Library" / "Application Support" / "s1ft"
 # New skills follow the shared skill rules (skills-library R1 to R27). A later skill feature adds
 # its name here. DELIVERY_SKILLS holds the new skills that describe how the user speaks
 # (R17 to R20).
-NEW_SKILLS: list[str] = ["summary", "catch-me-up", "live-answer"]
-DELIVERY_SKILLS: list[str] = []
+NEW_SKILLS: list[str] = ["summary", "catch-me-up", "live-answer", "live-grammar"]
+DELIVERY_SKILLS: list[str] = ["live-grammar"]
 # live-skills R1, R97, R99: LIVE_SKILLS holds the skills that read the live transcript
 # (catch-me-up, live-answer, live-grammar). LOOP_SKILLS holds the live skills that read the live
 # file again and again (live-answer, live-grammar). Each live skill must also be in NEW_SKILLS.
 # Each skill task of Phase 2 adds its name here.
-LIVE_SKILLS: list[str] = ["catch-me-up", "live-answer"]
-LOOP_SKILLS: list[str] = ["live-answer"]
+LIVE_SKILLS: list[str] = ["catch-me-up", "live-answer", "live-grammar"]
+LOOP_SKILLS: list[str] = ["live-answer", "live-grammar"]
 # R119: the only shell commands that a live skill (and the live section of the base skill) uses.
 LIVE_COMMANDS = ("s1ft", "ls", "stat", "sleep", "tail")
 

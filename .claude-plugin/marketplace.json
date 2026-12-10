@@ -8,7 +8,7 @@
     {
       "name": "s1ft",
       "source": "./",
-      "description": "The s1ft data-access skill plus library skills for follow-up email, decision log, action items, catch-me-up (a recap of the live meeting), live-answer (draft answers to questions in a live meeting), delivery review, meeting type, weekly trends and summary."
+      "description": "The s1ft data-access skill plus library skills for follow-up email, decision log, action items, catch-me-up (a recap of the live meeting), live-answer (draft answers to questions in a live meeting), live-grammar (corrections of your English lines in a live meeting), delivery review, meeting type, weekly trends and summary."
     }
   ]
 }
