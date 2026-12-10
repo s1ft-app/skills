@@ -8,10 +8,22 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
-from conftest import BASE_SKILL, NEW_SKILLS, REPO, VALIDATOR, run_validator
+from conftest import (
+    BASE_SKILL,
+    LIVE_COMMANDS,
+    NEW_SKILLS,
+    REPO,
+    VALIDATOR,
+    follows_tail,
+    has_sentence,
+    run_validator,
+    shell_commands,
+)
 
 APP_HELPER = "/Applications/S1ft.app/Contents/Helpers/s1ft"
 LINK = "~/.local/bin/s1ft"
@@ -369,3 +381,204 @@ def test_states_first_version_with_attendee(skill_text: str) -> None:
     assert any("1.3.0" in ln for ln in lines), (
         "no line names --attendee together with the first S1ft version (1.3.0)"
     )
+
+
+# live-skills ls-1-1 (R33 to R47, R100, R122): the section "Follow a meeting live".
+# Conventions the section follows, so that the tests can run its commands:
+# - The commands are in fenced code blocks of the section.
+# - The wait command is one line with `sleep <seconds>` and `tail`.
+# - In a command, a placeholder is `<...>`. A placeholder with "file" or "path" in it stands for
+#   the live file. A placeholder with "line", "seq", "next", "offset" or "byte" in it stands for
+#   the number after `tail -n +` (the first line that the agent has not read) or after
+#   `tail -c +` (the first byte that the agent has not read).
+def live_section(text: str) -> str:
+    match = re.search(r"^(#{2,3})\s+(?:\d+\.\s*)?Follow a meeting live\s*$", text, re.MULTILINE)
+    assert match, 'the base skill has no section "Follow a meeting live"'
+    rest = text[match.end() :]
+    following = re.search(rf"^#{{1,{len(match.group(1))}}}\s", rest, re.MULTILINE)
+    return rest[: following.start()] if following else rest
+
+
+def code_lines(section: str) -> list[str]:
+    lines: list[str] = []
+    for block in re.findall(r"```[^\n]*\n(.*?)```", section, re.DOTALL):
+        lines += [ln.strip() for ln in block.splitlines() if ln.strip() and ln.strip()[0] != "#"]
+    return lines
+
+
+def wait_commands(section: str) -> list[str]:
+    return [ln for ln in code_lines(section) if "sleep" in ln and "tail" in ln]
+
+
+def frontmatter_value(text: str, key: str) -> str:
+    match = re.search(rf"^{re.escape(key)}:\s*(.+)$", text, re.MULTILINE)
+    assert match, f"no {key} line"
+    return match.group(1)
+
+
+# R33
+def test_r33_has_section_follow_a_meeting_live(skill_text: str) -> None:
+    assert live_section(skill_text).strip()
+
+
+# R34, R16, R17
+def test_r34_finds_the_current_meeting(skill_text: str) -> None:
+    live_text = live_section(skill_text)
+    assert has_sentence(live_text, r"newest folder", r"transcript\.live\.jsonl", r"meeting\.json")
+    assert has_sentence(live_text, r"mic\.wav", r"system\.wav", r"60 seconds", r"chang")
+    assert has_sentence(live_text, r"failed transcription|old folder")
+
+
+# R35
+def test_r35_gives_commands_that_list_folders_with_change_times(skill_text: str) -> None:
+    live_text = live_section(skill_text)
+    lines = code_lines(live_text)
+    assert any(re.match(r"stat\b", ln) and "%m" in ln for ln in lines) or any(
+        re.match(r"ls\b", ln) and re.search(r"\s-\w*l", ln) for ln in lines
+    ), "no command lists the folders with their change times (stat -f %m, or ls -l)"
+    assert any("s1ft config dir" in ln for ln in lines)
+
+
+# R36
+def test_r36_peers_is_all_other_people_together(skill_text: str) -> None:
+    live_text = live_section(skill_text)
+    assert has_sentence(live_text, r"`Peers`", r"all other people")
+
+
+# R37
+def test_r37_says_what_ends_a_line(skill_text: str) -> None:
+    live_text = live_section(skill_text)
+    assert has_sentence(live_text, r"1\.2 seconds", r"15 seconds")
+
+
+# R38, R39
+def test_r38_r39_live_engine_adds_seconds_and_a_local_model_falls_behind(skill_text: str) -> None:
+    live_text = live_section(skill_text)
+    assert has_sentence(live_text, r"live engine", r"\bseconds\b", r"\badds?\b")
+    assert has_sentence(live_text, r"local model", r"fall behind")
+
+
+# R40
+def test_r40_gives_one_wait_command_of_60_seconds_or_less(skill_text: str) -> None:
+    live_text = live_section(skill_text)
+    commands = wait_commands(live_text)
+    assert len(commands) == 1, f"need one command with sleep and tail: {commands}"
+    waits = [int(n) for n in re.findall(r"\bsleep\s+(\d+)", commands[0])]
+    assert len(waits) == 1
+    assert 0 < waits[0] <= 60
+    assert re.search(r"\btail\s+-[nc]\s*\+", commands[0]), "tail needs -n + or -c + and a start"
+    assert has_sentence(live_text, r"newline")
+
+
+# R41: the end rules of R18 to R21
+def test_r41_gives_the_end_rules(skill_text: str) -> None:
+    live_text = live_section(skill_text)
+    assert has_sentence(live_text, r"\bstop", r"`meeting\.json` exists")
+    assert has_sentence(live_text, r"\bstop", r"\bpath\b", r"folder", r"live file")
+    assert has_sentence(live_text, r"\bstop", r"\bWAV\b|mic\.wav", r"60 seconds")
+    assert has_sentence(live_text, r"wait 20 seconds", r"last batch")
+
+
+# R42
+def test_r42_folder_can_get_a_new_name(skill_text: str) -> None:
+    live_text = live_section(skill_text)
+    assert has_sentence(live_text, r"new name", r"before `meeting\.json`")
+
+
+# R43
+def test_r43_uses_meetings_show_after_the_end(skill_text: str) -> None:
+    live_text = live_section(skill_text)
+    assert has_sentence(live_text, r"s1ft meetings show", r"\bend\b|\bstop")
+
+
+# R44: no `tail -f` without a time limit. Line 122 of main has an open `tail -f`.
+def test_r44_does_not_tell_the_agent_to_follow_with_tail(skill_text: str) -> None:
+    assert follows_tail(skill_text) == []
+
+
+# R45
+def test_r45_allowed_tools_permits_the_commands_of_the_section(skill_text: str) -> None:
+    live_text = live_section(skill_text)
+    allowed = frontmatter_value(skill_text.split("\n---\n", 1)[0], "allowed-tools").split()
+    used = {c.split()[0] for c in shell_commands(live_text)}
+    assert {"stat", "sleep", "tail"} <= used, used
+    for command in used:
+        assert f"Bash({command}:*)" in allowed, f"allowed-tools lacks Bash({command}:*)"
+
+
+# R46
+def test_r46_compatibility_names_the_version_of_the_live_section(skill_text: str) -> None:
+    line = frontmatter_value(skill_text.split("\n---\n", 1)[0], "compatibility")
+    assert "1.4.0" in line
+    assert "live" in line.lower()
+
+
+# R122
+def test_r122_commands_use_only_r119_commands(skill_text: str) -> None:
+    live_text = live_section(skill_text)
+    commands = shell_commands(live_text)
+    assert commands, "the section has no command"
+    bad = [c for c in commands if c.split()[0] not in LIVE_COMMANDS]
+    assert not bad, bad
+
+
+# R47: one test for each of R33 to R46
+def test_r47_has_a_test_for_each_of_r33_to_r46() -> None:
+    names = " ".join(n for n in globals() if n.startswith("test_r"))
+    for rule in list(range(33, 47)) + [100, 122]:
+        assert re.search(rf"test_r(\d+_)*{rule}\b|test_r{rule}_|_r{rule}_", names), f"R{rule}"
+
+
+# R100, R13, R28: run the wait command on a temporary live file while lines come in.
+def live_line(seq: int) -> str:
+    return f'{{"seq":{seq},"speaker":"Peers","start":1.0,"end":2.0,"text":"line {seq}"}}'
+
+
+def test_r100_wait_command_prints_only_the_new_complete_lines(
+    skill_text: str, tmp_path: Path
+) -> None:
+    live_text = live_section(skill_text)
+    commands = wait_commands(live_text)
+    assert len(commands) == 1, f"need one command with sleep and tail: {commands}"
+    live = tmp_path / "transcript.live.jsonl"
+    old = '{"schemaVersion":1,"kind":"live"}\n' + live_line(1) + "\n" + live_line(2) + "\n"
+    live.write_text(old, encoding="utf-8")
+    by_bytes = bool(re.search(r"\btail\s+-c", commands[0]))
+    first_unread = len(old.encode()) + 1 if by_bytes else 4
+
+    def fill(match: re.Match[str]) -> str:
+        name = match.group(0).lower()
+        if re.search(r"file|path", name):
+            return str(live)
+        if re.search(r"line|seq|next|offset|byte", name):
+            return str(first_unread)
+        raise AssertionError(f"unknown placeholder {name}")
+
+    command = re.sub(r"<[^>]+>", fill, re.sub(r"\bsleep\s+\d+", "sleep 2", commands[0]))
+
+    def add_lines() -> None:
+        time.sleep(0.5)
+        with live.open("a", encoding="utf-8") as handle:
+            handle.write(live_line(3) + "\n")
+        time.sleep(0.5)
+        with live.open("a", encoding="utf-8") as handle:
+            handle.write(live_line(4))  # no newline: the line is still in progress (R13)
+
+    writer = threading.Thread(target=add_lines)
+    started = time.monotonic()
+    writer.start()
+    result = subprocess.run(
+        ["/bin/sh", "-c", command],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=70,
+        check=False,
+    )
+    elapsed = time.monotonic() - started
+    writer.join()
+    assert result.returncode == 0, result.stderr
+    assert elapsed <= 60, elapsed
+    complete = [ln for ln in result.stdout.splitlines(keepends=True) if ln.endswith("\n")]
+    assert [ln.strip() for ln in complete] == [live_line(3)], result.stdout
+    assert "line 1" not in result.stdout and "line 2" not in result.stdout, result.stdout

@@ -119,6 +119,18 @@ def test_contributing_gives_validator_format_rules() -> None:
     need(text, r"folder", "CONTRIBUTING does not say `name` equals the folder name")
 
 
+# live-skills R94: CONTRIBUTING describes the value `live`.
+def test_contributing_describes_the_live_value() -> None:
+    text = read(CONTRIBUTING)
+    line = next((ln for ln in text.splitlines() if "s1ft-uses" in ln), "")
+    assert "live" in re.findall(r"`(\w+)`", line), "the s1ft-uses rule does not list `live`"
+    need(
+        text,
+        r"`live`[^\n]{0,200}transcript\.live\.jsonl|transcript\.live\.jsonl[^\n]{0,200}`live`",
+        "CONTRIBUTING does not say that `live` is for transcript.live.jsonl",
+    )
+
+
 # AC6 (R64)
 def test_contributing_gives_commands() -> None:
     text = read(CONTRIBUTING)
