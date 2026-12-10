@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -19,6 +20,14 @@ REAL_SUPPORT_DIR = Path.home() / "Library" / "Application Support" / "s1ft"
 # (R17 to R20).
 NEW_SKILLS: list[str] = ["summary"]
 DELIVERY_SKILLS: list[str] = []
+# live-skills R1, R97, R99: LIVE_SKILLS holds the skills that read the live transcript
+# (catch-me-up, live-answer, live-grammar). LOOP_SKILLS holds the live skills that read the live
+# file again and again (live-answer, live-grammar). Each live skill must also be in NEW_SKILLS.
+# Each skill task of Phase 2 adds its name here.
+LIVE_SKILLS: list[str] = []
+LOOP_SKILLS: list[str] = []
+# R119: the only shell commands that a live skill (and the live section of the base skill) uses.
+LIVE_COMMANDS = ("s1ft", "ls", "stat", "sleep", "tail")
 
 
 def write_skill(
@@ -55,6 +64,48 @@ def run_validator(skills_dir: Path) -> subprocess.CompletedProcess[str]:
         timeout=60,
         check=False,
     )
+
+
+def shell_commands(text: str) -> list[str]:
+    """Each simple command in the fenced code blocks of text, split at `;`, `&&`, `||` and `|`.
+
+    Comment lines and bare `VAR=value` assignments are skipped.
+    """
+    found: list[str] = []
+    for block in re.findall(r"```[^\n]*\n(.*?)```", text, re.DOTALL):
+        for line in block.splitlines():
+            if not line.strip() or line.strip().startswith("#"):
+                continue
+            for part in re.split(r"[;&|]+", line):
+                part = part.strip()
+                if part and not re.match(r"^\w+=\S*$", part):
+                    found.append(part)
+    return found
+
+
+NEGATION = re.compile(r"\b(not|never|no|n't|without)\b", re.IGNORECASE)
+
+
+def sentences(text: str) -> list[str]:
+    return [p for p in re.split(r"(?<=[.!?])\s+|\n", text) if p.strip()]
+
+
+def has_sentence(text: str, *patterns: str) -> bool:
+    return any(all(re.search(p, s, re.IGNORECASE) for p in patterns) for s in sentences(text))
+
+
+def follows_tail(text: str) -> list[str]:
+    """R29, R121: `tail -f` (or -F) in a command, or in a line that does not forbid it."""
+    found: list[str] = []
+    for command in shell_commands(text):
+        if command.split()[0] == "tail" and re.search(r"\s-\w*[fF]\b|--follow", command):
+            found.append(f"tail follows the file: {command!r}")
+    for sentence in sentences(text):
+        if re.search(r"tail\s+-\w*[fF]\b|tail\s+--follow", sentence) and not NEGATION.search(
+            sentence
+        ):
+            found.append(f"tells the agent to follow with tail: {sentence.strip()!r}")
+    return found
 
 
 def list_files(root: Path) -> list[str]:

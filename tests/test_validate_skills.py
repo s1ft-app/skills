@@ -39,7 +39,18 @@ def test_all_standard_keys_pass(skills_dir: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "uses", ["transcript", "meeting", "voice", "transcript,voice", "transcript, meeting, voice"]
+    "uses",
+    [
+        "transcript",
+        "meeting",
+        "voice",
+        "transcript,voice",
+        "transcript, meeting, voice",
+        # live-skills R93: the value `live` is for the live file
+        "live",
+        "transcript,live",
+        "transcript, meeting, voice, live",
+    ],
 )
 def test_valid_s1ft_uses_values_pass(skills_dir: Path, uses: str) -> None:
     write_skill(skills_dir, "demo", good_frontmatter(uses=uses))
@@ -104,7 +115,18 @@ def test_metadata_without_s1ft_uses_fails(skills_dir: Path) -> None:
 
 @pytest.mark.parametrize(
     "uses",
-    ["", "audio", "transcript, audio", "transcript;meeting", "transcript meeting", "Transcript"],
+    [
+        "",
+        "audio",
+        "transcript, audio",
+        "transcript;meeting",
+        "transcript meeting",
+        "Transcript",
+        # live-skills R93: `live` is the only new value
+        "Live",
+        "livestream",
+        "live, audio",
+    ],
 )
 def test_bad_s1ft_uses_value_fails(skills_dir: Path, uses: str) -> None:
     write_skill(skills_dir, "demo", good_frontmatter(uses=uses))

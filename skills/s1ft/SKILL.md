@@ -1,8 +1,8 @@
 ---
 name: s1ft
 description: Use when the user asks about their recorded meetings, what was said in a call, a transcript, a meeting summary, or how they spoke (pauses, pace, uptalk, fillers, interruptions). Reads the local s1ft meeting folders through the s1ft command line.
-compatibility: Needs the s1ft macOS app (S1ft.app) with at least one recorded meeting.
-allowed-tools: Bash(s1ft:*) Read
+compatibility: Needs the s1ft macOS app (S1ft.app) with at least one recorded meeting. The live section (Follow a meeting live) needs S1ft 1.4.0 or later.
+allowed-tools: Bash(s1ft:*) Bash(ls:*) Bash(stat:*) Bash(sleep:*) Bash(tail:*) Read
 metadata:
   s1ft-uses: "transcript,meeting,voice"
 ---
@@ -119,7 +119,7 @@ An older meeting can hold a `telemetry.json` with `schemaVersion` 1 (summary num
 
 ### `transcript.live.jsonl` (schemaVersion 1)
 
-The live transcript. The app writes it while the meeting runs, and only when the user turned it on in Settings › Live. It is JSON Lines: one JSON object on each line. The command line does not read it. Read it with the Read tool, or follow it with `tail -f`.
+The live transcript. The app writes it while the meeting runs, and only when the user turned it on in Settings › Live. It is JSON Lines: one JSON object on each line. The command line does not read it. Read it with the Read tool. To follow a running meeting, use the section "Follow a meeting live".
 
 - Line 1 is the header: `{"schemaVersion":1,"kind":"live"}`.
 - Each next line holds one complete sentence:
@@ -145,3 +145,49 @@ Say what the data shows. Do not score the user and do not judge. Say when the da
 - **Interruptions.** A segment of one speaker that starts before the previous segment of another speaker has ended (`start` less than the earlier `end`). Say who started speaking over whom, and how often. Overlap of one or two seconds is often normal turn-taking.
 
 When you quote the user, use the `text` field as it is and give the `start` time of the segment.
+
+## 7. Follow a meeting live
+
+Use this section to follow a meeting that is still running. It needs S1ft 1.4.0 or later and the live transcript turned on in Settings › Live. Use only the commands `s1ft`, `ls`, `stat`, `sleep` and `tail` here. Never use `tail -f`: a command that does not end blocks the agent.
+
+### Find the current meeting
+
+List the meeting folders with their change times. Get the meetings folder from `s1ft config dir`.
+
+```bash
+s1ft config dir
+stat -f '%m %N' "<meetings dir>"/*/
+stat -f '%m %N' "<meeting folder>"/mic.wav "<meeting folder>"/system.wav
+```
+
+The current meeting is the newest folder that has `transcript.live.jsonl` and no `meeting.json`. That folder must also have a `mic.wav` or a `system.wav` that changed in the last 60 seconds (`%m` is the change time in seconds since 1970; compare it with the current time that you know, or read it again after a wait and check that it did not grow). An old folder with a failed transcription has no `meeting.json` too, but its WAV files do not change. If no folder fits, tell the user that no meeting is live. Follow one folder only. Do not go on to the next meeting.
+
+### What the lines are
+
+- `Peers` is all other people together. The live file does not tell them apart.
+- A pause of 1.2 seconds or 15 seconds of speech ends a line.
+- The live engine adds some seconds to the time between speech and its line.
+- A local model can fall behind the speech, so the lines come later and later.
+
+### Read the new lines
+
+Keep the line number of the first line that you have not read. Line 1 is the header, so the line with `seq` N is line N + 1. Run one wait command. It waits up to 30 seconds and prints the lines from that line on. Never use a wait of more than 60 seconds.
+
+```bash
+sleep 30; tail -n +<next line> "<live file>"
+```
+
+`tail` also prints a last piece that has no newline: the line is still in progress. Use only the lines that end with a newline. Drop a last piece without a newline, and read it again with the next call, from its first byte (the same line number). Ignore a line with a `seq` that you used before.
+
+### When to stop
+
+Stop and tell the user the reason in each of these cases:
+
+- Stop when `meeting.json` exists in the folder. The meeting has ended.
+- Stop when the folder or the live file is not at its path. The folder can get a new name before `meeting.json` exists. Do not look for it.
+- Stop when no WAV file (`mic.wav` or `system.wav`) of the folder changed in the last 60 seconds. Before you stop, wait 20 seconds and read one last batch, because the last line can come after the audio stops.
+- Stop when the user tells you to stop.
+
+When the live file gets no new line for 10 minutes, tell the user one time: an engine failure stops the lines.
+
+After the end, use `s1ft meetings show <id>` for the full transcript. `transcript.json` is the final transcript.
