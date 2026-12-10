@@ -74,6 +74,8 @@ stat -f '%m %N' "<meeting folder>"/mic.wav "<meeting folder>"/system.wav
 
 A line comes some seconds after the speech, and a local model can fall behind.
 
+When the live file gets no new line for 10 minutes, tell the user one time: an engine failure stops the lines.
+
 ### When to stop
 
 Stop in each of these cases, and tell the user the reason:
@@ -83,35 +85,37 @@ Stop in each of these cases, and tell the user the reason:
 - Stop when no WAV file of the folder changed in the last 60 seconds. Before you stop, wait 20 seconds and read one last batch, because the last line can come after the audio stops.
 - Stop when the user tells you to stop.
 
-When the live file gets no new line for 10 minutes, tell the user one time: an engine failure stops the lines.
-
 ## 4. Choose the lines
 
 - Look only at the `Me` lines. Never look at a `Peers` line, and never give the name of a person to a `Peers` line.
 - Look only at lines in English. Skip a line in another language.
 - Give no correction for a line of fewer than four words.
-- Skip a line that shows a recognition error, for example a word that does not fit the sentence.
+- Skip a line that shows a recognition error, for example a word that does not fit the topic of the meeting.
 - Do not give a level for the English of the user. Do not give a score or a count of errors.
 
 ## 5. Write the correction
 
 Give a maximum of one correction for each line. Write the correction in this form:
 
-> `mm:ss` "the line as in the transcript" → "the corrected sentence" (reason)
+> `mm:ss` The transcript shows "the line as in the transcript" -> "the corrected sentence" fits better (reason; the engine may be the cause)
 
 - Each correction quotes the line with its `start` time as `mm:ss`.
 - Each correction gives the corrected sentence.
 - Each correction gives a reason of a maximum of 12 words.
-- Each correction says what the transcript shows, for example "The transcript shows 'he go'". Do not say "you said", because the transcript is not the speech.
-- Do not state with certainty that the user made an error. Write that the transcript shows the error, and that the engine can be the cause.
+- Start each correction with "The transcript shows". Never write "you said", because the transcript is not the speech.
+- Do not state with certainty that the user made an error. Use "fits better" or "may". Keep the engine caveat inside the reason of 12 words.
+
+Example:
+
+> `02:14` The transcript shows "She don't agree with the plan" -> "She doesn't agree with the plan" (subject and verb agree; the engine may be the cause)
 
 During the meeting, give no correction of these five types, because the live engine often makes them:
 
-- An article that is not there, or an extra article.
-- A plural or past-tense suffix that is not there.
-- Two words that sound the same.
-- A word at the start or the end of a line.
-- The punctuation at the end of a line.
+- A missing or extra article.
+- A missing plural or past-tense suffix.
+- Two words that sound the same (their/there).
+- A wrong, missing or extra word at the start or end of a line.
+- Punctuation at the end of a line.
 
 When a line has no error, give no text. Do not say that the line is good.
 
@@ -119,7 +123,7 @@ When a line has no error, give no text. Do not say that the line is good.
 
 Copy this skill, then change these parts to fit you:
 
-- **Language.** Add your first language in section 4, and write the corrections in it. Change the rule "Look only at lines in English" if you want other languages.
+- **Language.** In section 5, add the line "Write each correction in <your first language>." To follow other languages, change the rule "Look only at lines in English" in section 4.
 - **Length.** Change the minimum of four words or the maximum of 12 words for a reason.
-- **Error types.** Add or remove a type in the list of types that get no correction.
+- **Error types.** Add a type to the skip list freely. Remove a type only if you accept that the live engine often makes it, so a correction can be false.
 - **Wait.** Change the 30 seconds of the wait command. Keep it at 60 seconds or less.
