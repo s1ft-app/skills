@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import NEW_SKILLS, REPO
+from conftest import LIVE_SKILLS, NEW_SKILLS, REPO
 
 MANIFEST_DIR = REPO / ".claude-plugin"
 MARKETPLACE = MANIFEST_DIR / "marketplace.json"
@@ -23,6 +23,7 @@ EXPECTED_SKILLS = {
     "s1ft",
     "summary",
     "action-items",
+    "catch-me-up",
     "decision-log",
     "follow-up-email",
     "meeting-type",
@@ -120,6 +121,14 @@ def test_version_is_higher_than_on_main_before_the_pull_request() -> None:
         pytest.skip("the merge base has no plugin.json")
     before = json.loads(shown.stdout)["version"]
     assert version_tuple(load(PLUGIN)["version"]) > version_tuple(before)
+
+
+@pytest.mark.parametrize("name", LIVE_SKILLS)
+def test_descriptions_name_each_live_skill(name: str) -> None:
+    """live-skills R102: the plugin description and the marketplace plugin description name it."""
+    assert name in load(PLUGIN)["description"], "plugin.json description"
+    for entry in load(MARKETPLACE)["plugins"]:
+        assert name in entry["description"], "marketplace.json plugin description"
 
 
 def test_no_personal_paths_or_emails() -> None:
