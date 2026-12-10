@@ -27,6 +27,7 @@ EXPECTED_SKILLS = {
     "decision-log",
     "follow-up-email",
     "live-answer",
+    "live-grammar",
     "meeting-type",
     "review-my-delivery",
     "weekly-trends",
