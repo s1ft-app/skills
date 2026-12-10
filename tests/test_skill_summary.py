@@ -116,7 +116,7 @@ def test_adapt_section_says_skill_change_does_not_change_the_app_summary(text: s
         r"[^.]*\bchange\b[^.]*\"?Summary\"?[^.]*\bapp\b",
         section,
         re.IGNORECASE,
-    ), "Adapt section must say: a change to this skill does not change the \"Summary\" in the app"
+    ), 'Adapt section must say: a change to this skill does not change the "Summary" in the app'
 
 
 # R35

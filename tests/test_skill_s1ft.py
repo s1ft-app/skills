@@ -287,8 +287,18 @@ def test_npx_skills_add_installs_each_new_skill(name: str, tmp_path: Path) -> No
         "DISABLE_TELEMETRY": "1",
     }
     result = subprocess.run(
-        ["npx", "--yes", "skills", "add", "s1ft-app/skills", "--skill", name, "-a", "claude-code",
-         "-y"],
+        [
+            "npx",
+            "--yes",
+            "skills",
+            "add",
+            "s1ft-app/skills",
+            "--skill",
+            name,
+            "-a",
+            "claude-code",
+            "-y",
+        ],
         env=env,
         cwd=home,
         capture_output=True,
