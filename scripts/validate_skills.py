@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 STANDARD_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
-KNOWN_USES = {"transcript", "meeting", "voice"}
+KNOWN_USES = {"transcript", "meeting", "voice", "live"}
 USES_KEY = "s1ft-uses"
 
 

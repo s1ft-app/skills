@@ -13,7 +13,7 @@ Each skill is `skills/<name>/SKILL.md`. `scripts/validate_skills.py` checks thes
 - The frontmatter has only these top-level keys: `name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`.
 - `name` equals the folder name.
 - `description` is present and not empty.
-- `metadata` holds the key `s1ft-uses`: a comma separated string of `transcript`, `meeting`, `voice`.
+- `metadata` holds the key `s1ft-uses`: a comma separated string of `transcript`, `meeting`, `voice`, `live`. The value `live` is for a skill that reads `transcript.live.jsonl`.
 
 ## 3. Commands
 
