@@ -29,9 +29,11 @@ Get the meetings folder with `s1ft config dir`. List the folders with their chan
 s1ft config dir
 stat -f '%m %N' "<meetings dir>"/*/
 stat -f '%m %N' "<meeting folder>"/mic.wav "<meeting folder>"/system.wav
+sleep 5
+stat -f '%m %N' "<meeting folder>"/mic.wav "<meeting folder>"/system.wav
 ```
 
-The current meeting is the newest folder that has `transcript.live.jsonl` and no `meeting.json`. That folder must also have a `mic.wav` or a `system.wav` that changed in the last 60 seconds. An old folder with a failed transcription has no `meeting.json` too, but its WAV files do not change.
+The current meeting is the newest folder that has `transcript.live.jsonl` and no `meeting.json`. That folder must also have a `mic.wav` or a `system.wav` that changed in the last 60 seconds. You have no clock, so do not use `date`. Read the change time twice with `stat -f '%m'`, as in the commands above, with `sleep 5` between the two reads. A WAV file whose change time is different in the second read is live. Run `sleep` one time only, and never for more than 60 seconds. An old folder with a failed transcription has no `meeting.json` too, but its WAV files do not change.
 
 - When there is no current meeting, say so and stop. When the folder has a `meeting.json`, the meeting has ended: use `s1ft meetings show <id>` for the final transcript.
 - When the current meeting has no live file, tell the user to turn on Settings › Live. This skill needs it.
@@ -43,7 +45,12 @@ The current meeting is the newest folder that has `transcript.live.jsonl` and no
 - Accept a number of minutes from the user, for example "catch me up on the last 10 minutes".
 - When the user gives no number, use a window of 5 minutes.
 - The window is the last N minutes of the recording time. The recording time is in seconds from the start of the recording.
-- Use the time since the app made the live file as the recording time now. Get the creation time of the live file with `stat -f '%B %N' "<live file>"`, and subtract it from the current time that you know.
+- Use the time since the app made the live file as the recording time now. You have no clock and `date` is not allowed, so take the current time from the newest `stat -f '%m'` value of `mic.wav` and `system.wav` (a WAV file changes while the app records), and take the creation time of the live file from `stat -f '%B'`. Subtract the second value from the first value:
+
+```bash
+stat -f '%m %N' "<meeting folder>"/mic.wav "<meeting folder>"/system.wav
+stat -f '%B %N' "<live file>"
+```
 - When you cannot get that time, use the largest `end` in the live file as the recording time now.
 - When the window starts before the recording, use the whole live file and say so.
 
